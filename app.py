@@ -9,7 +9,7 @@ app = Flask(__name__)
 # Load CSVs
 try:
     gini = pd.read_csv("Income distribution database.csv", low_memory=False)
-    enrollment = pd.read_csv("Number of enrolled adults by age and level of education.csv", low_memory=False)
+    enrollment = pd.read_csv("Enrolment rate by age.csv", low_memory=False)
     income_growth = pd.read_csv("NAAG Chapter 2 Income.csv", low_memory=False)
     migration = pd.read_csv("International migration database.csv", low_memory=False)
 except Exception as e:
