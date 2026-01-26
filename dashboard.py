@@ -46,13 +46,13 @@ selected_country_codes = [label.split(" - ")[0] for label in selected_countries]
 st.sidebar.subheader("Categories")
 show_gini      = st.sidebar.checkbox("Income Inequality (Gini)", value=True)
 show_growth    = st.sidebar.checkbox("Income Growth", value=True)
-show_enroll    = st.sidebar.checkbox("Adult Education Enrollment", value=False)
+show_enroll    = st.sidebar.checkbox("Enrolment Rate by Age", value=False)
 show_migration = st.sidebar.checkbox("Migration (World Map)", value=True)
 
 # Visualization styles
 viz_style1 = st.sidebar.selectbox("Visualization Style 1 (Gini)", ["Line", "Bar"])
 viz_style2 = st.sidebar.selectbox("Visualization Style 2 (Growth)", ["Line", "Bar"])
-viz_style3 = st.sidebar.selectbox("Visualization Style 3 (Enrollment)", ["Bar (Grouped)", "Bar (Stacked)"])
+viz_style3 = st.sidebar.selectbox("Visualization Style 3 (Enrollment)", ["Bar (Grouped)", "Pie Chart"])
 
 # Time range
 min_y, max_y = 2000, 2024
@@ -264,8 +264,8 @@ if show_gini or show_growth or show_enroll:
             except Exception as e:
                 st.error(f"Error loading growth: {e}")
         
-        # Viz 3: Enrollment
-        st.markdown("### Adult Education Enrollment")
+        # Viz 3: Enrolment Rate by Age
+        st.markdown("### Enrolment Rate by Age")
         if show_enroll:
             try:
                 enrollment_data = []
@@ -279,23 +279,122 @@ if show_gini or show_growth or show_enroll:
                 
                 if enrollment_data:
                     df_en = pd.DataFrame(enrollment_data)
-                    df_en['Country'] = df_en['country'].map(lambda x: f"{x} - {country_names.get(x, x)}")
+
+                    df_en = df_en[df_en['EDUCATION_LEV'] == '_T']
                     
-                    barmode = "group" if viz_style3 == "Bar (Grouped)" else "stack"
-                    fig_en = px.bar(
-                        df_en,
-                        x="AGE",
-                        y="OBS_VALUE",
-                        color="EDUCATION_LEV",
-                        facet_col="Country" if len(selected_country_codes) > 1 else None,
-                        barmode=barmode,
-                        title="Enrollment Comparison"
+                    df_en = df_en[df_en['AGE'].str.startswith('Y', na=False)]
+                    
+                    age_labels = {
+                        'Y_LT3':  'Under 3',
+                        'Y3T5':   '3-5',
+                        'Y6T14':  '6-14',
+                        'Y15T19': '15-19',
+                        'Y20T24': '20-24',
+                        'Y25T29': '25-29'
+                    }
+                    
+                    df_en['Age Group'] = df_en['AGE'].map(age_labels)
+                    df_en['Age Group'] = df_en['Age Group'].fillna(df_en['AGE'])
+                    
+                    age_order = ['Under 3', '3-5', '6-14', '15-19', '20-24', '25-29']
+                    
+                    df_en['Age Group'] = pd.Categorical(
+                        df_en['Age Group'],
+                        categories=age_order,
+                        ordered=True
                     )
-                    st.plotly_chart(fig_en, use_container_width=True)
+                    
+                    df_en = df_en.sort_values('Age Group')
+                    
+                    df_en['Country'] = df_en['country'].map(
+                        lambda x: f"{x} - {country_names.get(x, x)}"
+                    )
+                    
+                    if viz_style3 == "Pie Chart":
+                        # Create pie charts for each country
+                        if len(selected_country_codes) == 1:
+                            # Single pie chart
+                            fig_en = px.pie(
+                                df_en,
+                                names="Age Group",
+                                values="OBS_VALUE",
+                                title=f"Enrolment Rate Distribution by Age Group - {df_en['Country'].iloc[0]}",
+                                height=500
+                            )
+                            fig_en.update_traces(textposition='inside', textinfo='percent+label')
+                            st.plotly_chart(fig_en, use_container_width=True)
+                        else:
+                            # Two pie charts side by side
+                            col1, col2 = st.columns(2)
+                            for idx, country_code in enumerate(selected_country_codes):
+                                df_country = df_en[df_en['country'] == country_code]
+                                country_label = f"{country_code} - {country_names.get(country_code, country_code)}"
+                                
+                                fig_pie = px.pie(
+                                    df_country,
+                                    names="Age Group",
+                                    values="OBS_VALUE",
+                                    title=f"{country_label}",
+                                    height=450
+                                )
+                                fig_pie.update_traces(textposition='inside', textinfo='percent+label')
+                                
+                                if idx == 0:
+                                    col1.plotly_chart(fig_pie, use_container_width=True)
+                                else:
+                                    col2.plotly_chart(fig_pie, use_container_width=True)
+                    else:
+                        # Bar chart (grouped)
+                        fig_en = px.bar(
+                            df_en,
+                            x="Age Group",
+                            y="OBS_VALUE",
+                            color="Country" if len(selected_country_codes) > 1 else None,
+                            barmode="group",
+                            title="Enrolment Rate (%) by Age Group - Total Education",
+                            labels={
+                                "OBS_VALUE": "Enrolment Rate (%)",
+                                "Age Group": "Age Group"
+                            },
+                            height=500
+                        )
+                        
+                        fig_en.update_xaxes(
+                            title      = "Age Group",
+                            title_font = dict(size=14),
+                            tickfont   = dict(size=13),
+                            showgrid   = False,
+                            zeroline   = False,
+                            ticks      = "outside",
+                            ticklen    = 6
+                        )
+                        
+                        fig_en.update_yaxes(
+                            title      = "Enrolment Rate (%)",
+                            title_font = dict(size=14),
+                            range      = [0, 110],
+                            tickfont   = dict(size=11)
+                        )
+                        
+                        fig_en.update_layout(
+                            bargap       = 0.20,
+                            bargroupgap  = 0.12 if len(selected_country_codes) > 1 else 0.25,
+                            margin       = dict(l=50, r=40, t=80, b=100),
+                            legend       = dict(
+                                orientation = "h",
+                                yanchor     = "bottom",
+                                y           = 1.02,
+                                xanchor     = "right",
+                                x           = 1
+                            ) if len(selected_country_codes) > 1 else None,
+                            font         = dict(size=12)
+                        )
+                        
+                        st.plotly_chart(fig_en, use_container_width=True)
                 else:
-                    st.warning("No enrollment data found for selected countries")
+                    st.warning("No enrolment rate data found for selected countries")
             except Exception as e:
-                st.error(f"Error loading enrollment: {e}")
+                st.error(f"Error loading enrolment rates: {e}")
 else:
     st.info("Activate at least one category to see visualizations")
 
