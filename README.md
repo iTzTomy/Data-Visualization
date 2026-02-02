@@ -98,5 +98,13 @@ Das Dashboard öffnet sich automatisch unter `http://localhost:8501`
 - Versuchen Sie verschiedene Zeitbereiche
 
 ---
+## Wichtigste Verbesserungen (nach Peer-Feedback)
 
-**Zuletzt aktualisiert:** 26. Januar 2026
+- Vollständige Ländernamen statt nur ISO-Codes (z. B. CHE => Switzerland)
+- Konsistente Reihenfolge: Sidebar-Checkboxen = Visualisierungs-Reihenfolge (Migration => Gini => Growth => Enrollment)
+- Chronologische Sortierung der Altersgruppen in Pie-Charts (Under 3 => 3-5 => … => 25-29)
+- Weltkarte + Zeit-Slider nur sichtbar, wenn Migration-Kategorie aktiviert
+
+---
+
+**Zuletzt aktualisiert:** 02. Februar 2026
